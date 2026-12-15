@@ -1,0 +1,19 @@
+[Unit]
+Description=Qwen4-35B-A3B (W4A16) vLLM server on 4x RTX 3090
+After=network-online.target
+# Configuration lives in /etc/qwen4-35b-a3b.env and is read by daemon.sh
+# itself (bash sources it, so $HOME and friends expand). Keep this unit free
+# of Environment= lines; changing PROFILE there is a plain env-file edit.
+
+[Service]
+Type=simple
+WorkingDirectory=@REPO_DIR@
+ExecStart=@REPO_DIR@/daemon.sh watch
+ExecStop=@REPO_DIR@/daemon.sh stop
+Restart=on-failure
+RestartSec=15
+TimeoutStopSec=30
+KillMode=control-group
+
+[Install]
+WantedBy=multi-user.target

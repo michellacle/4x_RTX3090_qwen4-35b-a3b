@@ -1,0 +1,28 @@
+# Pinned versions — Qwen4-35B-A3B on 4x RTX 3090
+#
+# Every external artifact this repo depends on is pinned here. Changing a
+# pin is a compatibility decision, not a chore: the overlays in the upstream
+# clone are verified file-by-file (sha256) against the pinned image build,
+# and the W4A16 checkpoint is verified against the pinned checkpoint
+# revisions. See README.md -> "Pins and updates".
+
+# Upstream engine recipe (patches/, quant/, bench/): Apache-2.0
+UPSTREAM_REPO=https://github.com/lulakien/qwen4-35b-a3b-2x3090
+UPSTREAM_SHA=3240bd31bdd6d327b67b770e4404d9b5a744644c
+
+# vLLM dev build (tag "qwen4"): vLLM 0.1.dev26393+gf247de72b, torch 2.14.0+cu132,
+# triton 3.8.0, flashinfer 0.7.6, python 3.14. Verified running Qwen4 on sm_86
+# (RTX 3090) by the upstream recipe. Requires NVIDIA driver >= 595 (CUDA 13.2).
+IMAGE=vllm/vllm-openai@sha256:63a160daa7b2c7eac713d2097c6d84d52d4ccf9a935788acdd610a563d39d286
+
+# Checkpoint sources (public, Apache-2.0). BF16 revision c93e56b carries the
+# 2026-12-07 MTP weight update; shards 1-10 (BF16 n-gram table) are unused —
+# the table is taken as FP8 from the FP8 repo.
+BF16_REPO=Qwen/Qwen4-35B-A3B
+BF16_REV=c93e56b88723044caa5fb44d752795e41f7a0cc8
+FP8_REPO=Qwen/Qwen4-35B-A3B-FP8
+FP8_REV=4d35041fcd017a5608bd83bb65388757919d029c
+
+# Optional DFlash2 drafter (agent profile): RadixArk, Apache-2.0
+DRAFTER_REPO=RadixArk/Qwen4-35B-A3B-Dflash2
+DRAFTER_REV=cb9d9b21871526620506c9a6fb4d3f5ffff1bdc7

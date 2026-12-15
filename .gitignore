@@ -1,0 +1,8 @@
+# logs and local state
+logs/
+*.last_cmd.txt
+.env
+__pycache__/
+*.pyc
+# nothing else belongs in this repo: weights, the upstream clone and the
+# extracted engine live outside it (see README -> Layout)
