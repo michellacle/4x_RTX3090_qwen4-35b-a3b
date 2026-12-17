@@ -7,6 +7,9 @@ After=network-online.target
 
 [Service]
 Type=simple
+# The n-gram PLE table (~20 GiB) is pinned host RAM when ENGRAM=ram; without
+# this the process memlock rlimit (15.6 GiB on the dev box) makes the loader hang.
+LimitMEMLOCK=infinity
 WorkingDirectory=@REPO_DIR@
 ExecStart=@REPO_DIR@/daemon.sh watch
 ExecStop=@REPO_DIR@/daemon.sh stop

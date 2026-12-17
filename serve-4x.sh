@@ -55,14 +55,26 @@ mkdir -p "$CACHE_DIR" "$LOG_DIR"
 [ -x "$VLLM_BIN" ] || { echo "engine not found at $VLLM_BIN — run: install.sh image"; exit 1; }
 [ -f "$MODEL_DIR/model.safetensors.index.json" ] || { echo "no model in $MODEL_DIR — run: install.sh checkpoint"; exit 1; }
 
-ARGS=(--served-model-name qwen4-35b-a3b-w4a16 --trust-remote-code
+ARGS=(--host "${HOST:-127.0.0.1}" --port "$PORT"
+      --served-model-name qwen4-35b-a3b-w4a16 --trust-remote-code
       --tensor-parallel-size "$TP" --disable-custom-all-reduce
       --max-model-len "${MAXLEN:-262144}" --gpu-memory-utilization "${UTIL:-0.94}" --max-num-seqs "${MAXSEQS:-8}"
       --enable-prefix-caching --enable-prompt-tokens-details
       --enable-auto-tool-choice --tool-call-parser qwen4 --reasoning-parser qwen4)
 [ "${TEXT_ONLY:-1}" = 1 ] && ARGS+=(--language-model-only) || ARGS+=(--limit-mm-per-prompt '{"image":4,"video":0}')
 case "${KV:-auto}" in auto) ;; fp8) ARGS+=(--kv-cache-dtype fp8) ;; *) echo "KV=auto|fp8"; exit 1 ;; esac
-case "${ENGRAM:-ram}" in ram) ;; disk) ARGS+=(--engram-config.disk_offload true) ;; *) echo "ENGRAM=ram|disk"; exit 1 ;; esac
+case "${ENGRAM:-ram}" in
+  ram)
+    # The n-gram PLE table (~20 GiB) is allocated as PINNED host RAM; pinning
+    # more than RLIMIT_MEMLOCK hangs the loader. Fall back to disk offload.
+    _ml=$(ulimit -l 2>/dev/null || echo unlimited)
+    if [ "$_ml" != "unlimited" ] && [ "${_ml:-0}" -lt 21000000 ] 2>/dev/null; then
+      echo "note: RLIMIT_MEMLOCK (${_ml} KiB) < ~20 GiB n-gram table — ENGRAM=ram unavailable, using disk offload"
+      ARGS+=(--engram-config.disk_offload true)
+    fi ;;
+  disk) ARGS+=(--engram-config.disk_offload true) ;;
+  *) echo "ENGRAM=ram|disk"; exit 1 ;;
+esac
 MTP=${MTP:-1}
 OVERLAYS="${OVERLAYS:-}"; OVERLAYS="${OVERLAYS//,/ }"
 [ "${DET:-0}" = 1 ] && OVERLAYS="$OVERLAYS detalign determinism"
@@ -101,7 +113,8 @@ if [ -n "${OVERLAYS:-}" ]; then
 fi
 
 ENVV=(NCCL_P2P_DISABLE=1 NCCL_CUMEM_ENABLE=0 VLLM_USE_RUST_FRONTEND=1
-      TRITON_CACHE_DIR="$CACHE_DIR/triton" CUDA_VISIBLE_DEVICES="$GPUS")
+      TRITON_CACHE_DIR="$CACHE_DIR/triton" CUDA_VISIBLE_DEVICES="$GPUS"
+      CPATH="$IMAGE_ROOT/rootfs/usr/include${CPATH:+:$CPATH}")
 VLLM_EXTRA=${VLLM_EXTRA:-}
 EXTRA_ENV=${EXTRA_ENV:-}
 ENVV+=(${STAGE_ENV[@]+"${STAGE_ENV[@]}"})
